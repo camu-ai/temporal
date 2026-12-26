@@ -16,7 +16,7 @@ novas=$(comm -13 \
   <(git ls-remote --tags --refs upstream | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort))
 git fetch -q --no-tags upstream "+refs/heads/main:refs/remotes/upstream/main" $(printf ' refs/tags/%s:refs/tags/%s' $(for t in $novas "$atual"; do echo "$t $t"; done))
 # Sem força: se a main do repo tiver commit nosso, o push falha em vez de apagar.
-git push -q origin refs/remotes/upstream/main:refs/heads/main $(printf ' refs/tags/%s' $novas)
+git push -q origin refs/remotes/upstream/main:refs/heads/main $(for t in $novas; do echo "refs/tags/$t"; done)
 echo "main e $(echo $novas | wc -w | tr -d ' ') tag(s) sincronizadas"
 echo "em uso: $atual | última de ${atual%.*}: $(git ls-remote --tags --refs origin "refs/tags/${atual%.*}.*" | sed 's#.*refs/tags/##' | sort -V | tail -1) | última de todas: $(git ls-remote --tags --refs origin | sed 's#.*refs/tags/##' | sort -V | tail -1)"
 
