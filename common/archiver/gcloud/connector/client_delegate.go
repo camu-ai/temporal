@@ -54,6 +54,7 @@ type (
 		Close() error
 		Write(p []byte) (n int, err error)
 		CloseWithError(err error) error
+		SetChunkSize(chunkSize int)
 	}
 
 	writerDelegate struct {
@@ -190,6 +191,11 @@ func (w *writerDelegate) Write(p []byte) (int, error) {
 // Deprecated: cancel the context passed to NewWriter instead.
 func (w *writerDelegate) CloseWithError(err error) error {
 	return w.writer.CloseWithError(err)
+}
+
+// SetChunkSize sets the size of the buffer used to upload the object. It must be called before the first Write.
+func (w *writerDelegate) SetChunkSize(chunkSize int) {
+	w.writer.ChunkSize = chunkSize
 }
 
 // Close closes the Reader. It must be called when done reading.
