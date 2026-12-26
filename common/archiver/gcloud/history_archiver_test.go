@@ -394,6 +394,47 @@ func (h *historyArchiverSuite) TestArchive_Success() {
 	h.NoError(err)
 }
 
+func (h *historyArchiverSuite) TestArchive_MultipartWithoutProgressManager() {
+	ctx := context.Background()
+	storageWrapper := connector.NewMockClient(h.controller)
+	storageWrapper.EXPECT().Exist(ctx, h.testArchivalURI, "").Return(true, nil)
+	historyIterator := archiver.NewMockHistoryIterator(h.controller)
+
+	const parts = 3
+	for part := range parts {
+		historyBlob := &archiverspb.HistoryBlob{
+			Header: &archiverspb.HistoryBlobHeader{IsLast: part == parts-1},
+			Body: []*historypb.History{{
+				Events: []*historypb.HistoryEvent{{
+					EventId: common.FirstEventID + int64(part),
+					Version: testCloseFailoverVersion,
+				}},
+			}},
+		}
+		filename := constructHistoryFilenameMultipart(testNamespaceID, testWorkflowID, testRunID, testCloseFailoverVersion, part)
+		gomock.InOrder(
+			historyIterator.EXPECT().HasNext().Return(true),
+			historyIterator.EXPECT().Next(ctx).Return(historyBlob, nil),
+			storageWrapper.EXPECT().Exist(ctx, h.testArchivalURI, filename).Return(false, nil),
+			storageWrapper.EXPECT().Upload(ctx, h.testArchivalURI, filename, gomock.Any()).Return(nil),
+		)
+	}
+	historyIterator.EXPECT().HasNext().Return(false)
+
+	historyArchiver := newHistoryArchiver(h.executionManager, h.logger, h.metricsHandler, historyIterator, storageWrapper)
+	request := &archiver.ArchiveHistoryRequest{
+		NamespaceID:          testNamespaceID,
+		Namespace:            testNamespace,
+		WorkflowID:           testWorkflowID,
+		RunID:                testRunID,
+		BranchToken:          testBranchToken,
+		NextEventID:          common.FirstEventID + parts,
+		CloseFailoverVersion: testCloseFailoverVersion,
+	}
+	err := historyArchiver.Archive(ctx, h.testArchivalURI, request)
+	h.Require().NoError(err)
+}
+
 func (h *historyArchiverSuite) TestGet_Fail_InvalidURI() {
 	ctx := context.Background()
 	mockStorageClient := connector.NewMockGcloudStorageClient(h.controller)

@@ -382,6 +382,9 @@ func saveHistoryIteratorState(ctx context.Context, featureCatalog *archiver.Arch
 
 			err = featureCatalog.ProgressManager.RecordProgress(ctx, progress)
 		}
+	} else {
+		// Each part needs a unique filename even when progress isn't persisted.
+		progress.CurrentPageNumber = currentPartNum + 1
 	}
 
 	return err
